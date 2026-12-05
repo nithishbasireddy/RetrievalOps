@@ -5,7 +5,14 @@
 # GPUs are shared: check `nvidia-smi` and pick a memory fraction that fits next to other jobs.
 set -euo pipefail
 MODEL_DIR=$1; NAME=$2; GPU=$3; PORT=$4; MEM=${5:-0.4}; shift $(( $# < 5 ? $# : 5 ))
-VLLM_BIN=${VLLM_BIN:-/home/mtech_bnreddy/Code-G/DPWA/.venv/bin/vllm}
+VLLM_BIN=${VLLM_BIN:-$HOME/Code/DPWA/.venv/bin/vllm}
+# After a driver update without a reboot, the system NVML no longer matches the loaded kernel
+# module and vLLM cannot detect the GPUs. Fall back to private copies of the matching libraries
+# (see scripts/fix_nvml.sh) when that happens.
+NVML_LIB_DIR=${NVML_LIB_DIR:-/scratch/$USER/nvml-$(sed -n 's/.*Kernel Module.*  \([0-9.]*\)  .*/\1/p' /proc/driver/nvidia/version 2>/dev/null)}
+if ! nvidia-smi >/dev/null 2>&1 && [ -e "$NVML_LIB_DIR/lib/libnvidia-ml.so.1" ]; then
+  export LD_LIBRARY_PATH=$NVML_LIB_DIR/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
+fi
 BASE=${SERVE_DIR:-/scratch/$USER/retrievalops-serve}
 export XDG_CACHE_HOME=$BASE/cache TMPDIR=$BASE/tmp
 export VLLM_CACHE_ROOT=$BASE/cache/vllm TRITON_CACHE_DIR=$BASE/cache/triton
