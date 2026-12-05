@@ -95,6 +95,27 @@ Oracle at recall@4000c (all 6,889 queries):
 - Consensus remains useless (pick never in the tie set; τ ≈ 0.1 on ContractNLI/MAUD).
 - Next: judges + synthetic questions on this grid (`scripts/run_judge_grid_v2.sh`).
 
+### 2026-11-18 / 12-05: LLM judges + synthetic questions on grid v2 (n = 100 unlabelled, 3 seeds, 4000c)
+Regret of each selector's pick (lower is better); "global" = one best-macro config for every corpus.
+
+| selector | ContractNLI | CUAD | MAUD | PrivacyQA |
+|---|---|---|---|---|
+| global config (no selection) | 0.114 | 0.027 | 0.002 | 0.019 |
+| Qwen2.5-3B judge, strict | 0.114–0.115 | 0.009–0.041 | 0.002 | 0.019 |
+| Qwen3.5-27B judge, strict | 0.112–0.114 | 0.036–0.055 | 0.002–0.006 | 0.012–0.019 |
+| Gemma-4-31B judge, strict | 0.114–0.132 | 0.043–0.055 | 0.002–0.006 | 0.020–0.022 |
+| synthetic questions | 0.112–0.113 | 0.001–0.029 | 0.008–0.013 | 0.027 |
+| 100 gold labels | 0.020 | 0.007 | 0.005 | 0.006 |
+
+(ranges = judge_precision vs judge_recall proxy, or naive vs style-matched synthetic questions)
+- **No label-free proxy reliably beats the global config.** Judges are fine on MAUD/PrivacyQA,
+  where selection barely matters, and fail on ContractNLI/CUAD, where it matters most.
+- **Holds across model families**: Gemma-4-31B has high chunk-level AUC (0.88/0.96/0.98/0.95)
+  and still fails, like both Qwen judges. Chunk-level accuracy ≠ selection quality.
+- 10–30 gold labels beat the global config on the corpora where selection matters.
+- Reframed main claim: *label-free selection works only where selection does not matter; a few
+  labels win where it does.*
+
 ## Next
 1. Full grid finishes → oracle on full LegalBench-RAG; repeat the proxy study (2 judges × 2 modes,
    seeds 0–2, n ∈ {25, 50, 100}).
