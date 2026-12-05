@@ -58,7 +58,11 @@ How relevant is the passage to the query?
     (check the parties / names in the document opening against the query)
 
 Reply with a single digit: 0, 1 or 2."""
-TEMPLATES = {"v1": TEMPLATE, "v2": TEMPLATE_V2}
+# v1g: v1 with domain-neutral wording, for non-legal corpora (Qasper, SQuAD); otherwise identical.
+SYSTEM_GENERIC = "You are an expert annotator who judges search results for relevance."
+TEMPLATE_V1G = TEMPLATE.replace("the same topic or the same contract", "the same topic or the same document")
+TEMPLATES = {"v1": TEMPLATE, "v2": TEMPLATE_V2, "v1g": TEMPLATE_V1G}
+SYSTEMS = {"v1": SYSTEM, "v2": SYSTEM, "v1g": SYSTEM_GENERIC}
 
 
 @dataclass(frozen=True)
@@ -173,7 +177,7 @@ class LLMJudge:
             query=req.query, doc=req.doc, header=req.header, passage=req.passage[: self.max_passage_chars])
         resp = self.client.chat.completions.create(
             model=self.model,
-            messages=[{"role": "system", "content": SYSTEM}, {"role": "user", "content": content}],
+            messages=[{"role": "system", "content": SYSTEMS[self.prompt]}, {"role": "user", "content": content}],
             max_tokens=1,
             temperature=0.0,
             logprobs=True,

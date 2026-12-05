@@ -10,6 +10,10 @@ Protocol follows the reference implementation (zeroentropy-cc/legalbenchrag, ben
     random key seeded with their first snippet's file path, the first 194 are kept, and the corpus
     is restricted to files referenced by the kept tests (SORT_BY_DOCUMENT=True);
   * ``sampling: random`` draws ``max_queries_per_subset`` tests uniformly (seeded) over the full corpus.
+
+The same layout and protocol serve other span-labelled benchmarks (dataset name ``span_benchmark``,
+e.g. the Qasper / SQuAD conversions made by scripts/prepare_nonlegal.py); their subsets are the
+JSON files found under benchmarks/.
 """
 
 from __future__ import annotations
@@ -41,14 +45,20 @@ def _lbr_mini_order(tests: list[dict]) -> list[int]:
     return order
 
 
-def load_legalbench_rag(cfg: DatasetConfig) -> Dataset:
+def load_legalbench_rag(cfg: DatasetConfig, name: str = "legalbench_rag") -> Dataset:
     if not cfg.path:
-        raise ValueError("legalbench_rag needs dataset.path (folder with corpus/ and benchmarks/)")
+        raise ValueError(f"{name} needs dataset.path (folder with corpus/ and benchmarks/)")
     root = Path(cfg.path).expanduser()
-    subsets = cfg.subsets or ALL_SUBSETS
-    unknown = set(subsets) - set(ALL_SUBSETS)
+    if name == "legalbench_rag":
+        known = ALL_SUBSETS
+    else:
+        known = sorted(p.stem for p in (root / "benchmarks").glob("*.json"))
+        if not known:
+            raise ValueError(f"No benchmarks/*.json under {root}")
+    subsets = cfg.subsets or known
+    unknown = set(subsets) - set(known)
     if unknown:
-        raise ValueError(f"Unknown LegalBench-RAG subsets: {sorted(unknown)}")
+        raise ValueError(f"Unknown {name} subsets: {sorted(unknown)}")
 
     queries: list[Query] = []
     referenced_all: set[str] = set()
@@ -96,4 +106,4 @@ def load_legalbench_rag(cfg: DatasetConfig) -> Dataset:
         if not path.is_file():
             raise FileNotFoundError(f"Gold file missing from corpus: {path}")
         documents.append(Document(doc_id=doc_id, text=path.read_text(encoding="utf-8")))
-    return Dataset(name="legalbench_rag", documents=documents, queries=queries)
+    return Dataset(name=name, documents=documents, queries=queries)

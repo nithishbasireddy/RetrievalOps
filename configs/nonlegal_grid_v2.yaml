@@ -1,0 +1,21 @@
+# Grid v2 (70 configs, same as lbr_full_grid_v2.yaml) on NON-LEGAL corpora: Qasper (NLP papers) and
+# SQuAD v1.1 dev regrouped into full Wikipedia articles, converted by scripts/prepare_nonlegal.py into
+# the LegalBench-RAG layout (one shared corpus, queries name their document).
+# Run with scripts/run_nonlegal.sh.
+dataset:
+  name: span_benchmark
+  path: ../datasets/nonlegal
+  sampling: none
+eval_ks: [1, 4, 16, 64]
+output_dir: results
+
+base:
+  chunking: {strategy: recursive, chunk_overlap: 0}
+  top_k: 64
+  candidate_k: 100
+
+grid:
+  chunking.chunk_size: [128, 256, 500, 1000, 2000]
+  retriever: [dense, bm25, hybrid]
+  embedding_model: [intfloat/e5-large-v2, Qwen/Qwen3-Embedding-0.6B, sentence-transformers/all-MiniLM-L6-v2]
+  reranker: [null, BAAI/bge-reranker-v2-m3]

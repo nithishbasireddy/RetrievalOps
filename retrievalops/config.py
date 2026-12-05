@@ -55,7 +55,7 @@ class RetrievalConfig(_Strict):
 
 
 class DatasetConfig(_Strict):
-    name: Literal["local_legal", "legalbench_rag"]
+    name: Literal["local_legal", "legalbench_rag", "span_benchmark"]
     path: str | None = None
     subsets: list[str] | None = None
     sampling: Literal["none", "random", "lbr_mini"] = "none"

@@ -56,7 +56,7 @@ def main() -> None:
     ap.add_argument("--judge-model")
     ap.add_argument("--judge-url", default="http://127.0.0.1:8010/v1")
     ap.add_argument("--judge-tag", help="name for this judge in outputs (default: model name)")
-    ap.add_argument("--judge-prompt", default="v1", choices=["v1", "v2"])
+    ap.add_argument("--judge-prompt", default="v1", choices=["v1", "v2", "v1g"])
     ap.add_argument("--judge-concurrency", type=int, default=64, help="parallel requests to the judge server")
     ap.add_argument("--synthetic", nargs="*", default=[], metavar="LABEL=EXPERIMENT_YAML:RUN_NAME",
                     help="finished runs of the same grid on synthetic questions, used as proxies")

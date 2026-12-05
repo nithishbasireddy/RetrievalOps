@@ -15,4 +15,8 @@ def load_dataset(cfg: DatasetConfig) -> Dataset:
         from retrievalops.datasets.legalbench_rag import load_legalbench_rag
 
         return load_legalbench_rag(cfg)
+    if cfg.name == "span_benchmark":  # any benchmark in the LegalBench-RAG layout
+        from retrievalops.datasets.legalbench_rag import load_legalbench_rag
+
+        return load_legalbench_rag(cfg, name="span_benchmark")
     raise ValueError(f"Unknown dataset: {cfg.name!r}")

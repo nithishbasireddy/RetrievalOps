@@ -61,3 +61,27 @@ def test_query_file_replaces_queries_keeps_corpus(tmp_path):
     ds = load_dataset(DatasetConfig(name="legalbench_rag", path=str(LBR), query_file=str(qf)))
     assert [q.qid for q in ds.queries] == ["s/0"]
     assert [d.doc_id for d in ds.documents] == [d.doc_id for d in full.documents]
+
+
+def test_span_benchmark_discovers_subsets_and_keeps_spans(tmp_path):
+    import json
+
+    from retrievalops.config import DatasetConfig
+    from retrievalops.datasets import load_dataset
+
+    for sub, text in (("qasper", "Title\n\nAbstract\n\nWe use the Books corpus."), ("squad", "Paris\n\nParis is big.")):
+        (tmp_path / "corpus" / sub).mkdir(parents=True)
+        (tmp_path / "corpus" / sub / "d.txt").write_text(text)
+        i = text.index(text.split("\n\n")[-1])
+        (tmp_path / "benchmarks").mkdir(exist_ok=True)
+        (tmp_path / "benchmarks" / f"{sub}.json").write_text(json.dumps({"tests": [
+            {"query": "q", "snippets": [{"file_path": f"{sub}/d.txt", "span": [i, len(text)]}]}]}))
+    ds = load_dataset(DatasetConfig(name="span_benchmark", path=str(tmp_path)))
+    assert ds.name == "span_benchmark"
+    assert sorted({q.subset for q in ds.queries}) == ["qasper", "squad"]
+    docs = {d.doc_id: d.text for d in ds.documents}
+    q = next(q for q in ds.queries if q.subset == "squad")
+    s = q.gold_spans[0]
+    assert docs[s.doc_id][s.start : s.end] == "Paris is big."
+    with pytest.raises(ValueError):
+        load_dataset(DatasetConfig(name="span_benchmark", path=str(tmp_path), subsets=["cuad"]))
