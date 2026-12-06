@@ -116,6 +116,35 @@ Regret of each selector's pick (lower is better); "global" = one best-macro conf
 - Reframed main claim: *label-free selection works only where selection does not matter; a few
   labels win where it does.*
 
+### 2026-12-06: generalisation to non-legal corpora (Qasper, SQuAD-articles; grid v2, 70 configs)
+Data: scripts/prepare_nonlegal.py. Qasper test (1,309 answerable questions, 408 NLP papers, gold =
+evidence paragraphs); SQuAD v1.1 dev regrouped into 48 full Wikipedia articles (1,000 sampled
+questions, gold = answer sentence). Shared corpus, queries name their document (as LegalBench-RAG).
+Judges use prompt v1g (v1 minus the legal wording). n = 100 unlabelled, 3 seeds, recall@4000c.
+
+| corpus | oracle | spread | #tied | regret, one config for all 6 corpora |
+|---|---|---|---|---|
+| Qasper | 1000 / dense / Qwen3 / rerank (0.340) | 0.25 | 3 | 0.049 (−14%) |
+| SQuAD | 1000 / dense / Qwen3 / rerank (0.986) | 0.41 | 6 | 0.022 |
+
+- Legal corpora prefer 2000-char chunks + E5; both non-legal ones prefer 1000-char + Qwen3 + rerank.
+  The non-legal favourite would cost 0.165 on ContractNLI: no cross-domain default is safe.
+
+| selector (regret) | Qasper | SQuAD |
+|---|---|---|
+| global config | 0.049 | 0.022 |
+| consensus | 0.110 | 0.001 |
+| judge_precision, strict (3B / 27B / Gemma) | 0.053 / 0.051 / 0.051 | 0.022–0.023 |
+| judge_recall, strict (3B / 27B / Gemma) | 0.039 / 0.045 / **0.009** | 0.022 |
+| 100 gold labels | 0.023 | 0.009 |
+
+- Same pattern as on legal data: judges mostly land on the global-config level of regret.
+  One exception: Gemma judge_recall on Qasper (0.009, worth ~125 labels).
+- Judge chunk-level AUC is lower on Qasper (0.69–0.74) than SQuAD (0.90–0.96); Qasper gold
+  (annotator evidence paragraphs) is likely incomplete; to check in the manual audit.
+- Consensus again works only on the easy corpus (SQuAD) and fails on the hard one (Qasper).
+- About 20 gold labels beat the global config on Qasper.
+
 ## Next
 1. Full grid finishes → oracle on full LegalBench-RAG; repeat the proxy study (2 judges × 2 modes,
    seeds 0–2, n ∈ {25, 50, 100}).
