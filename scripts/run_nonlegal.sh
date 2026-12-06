@@ -6,11 +6,15 @@ set -u
 cd "$(dirname "$0")/.."
 RUN=nonlegal_grid_v2; CFG=configs/$RUN.yaml; D=results/$RUN; S=results/study_v1/STATUS_nonlegal
 mkdir -p $D/per_query $D/logs /scratch/$USER/retrievalops-serve/logs
-echo "nonlegal STARTED $(date '+%m-%d %H:%M')" > $S
+# JUDGES_ONLY=1 skips steps 1-2 (grid + no-judge analysis already done) and appends to the status file
+if [ "${JUDGES_ONLY:-0}" = 1 ]; then echo "nonlegal judges RESTARTED $(date '+%m-%d %H:%M')" >> $S
+else echo "nonlegal STARTED $(date '+%m-%d %H:%M')" > $S; fi
 smi() { nvidia-smi "$@" 2>/dev/null || LD_LIBRARY_PATH=$(ls -d /scratch/$USER/nvml-*/lib | tail -1) nvidia-smi "$@"; }
 free_gpus() { smi --query-gpu=index,memory.used --format=csv,noheader,nounits | awk -F', ' '$2 < 2000 {print $1}' | paste -sd,; }
 
-# ---- 1. retrieval grid, 11 shards over the free GPUs -----------------------------------------
+COMMON="$CFG --run-name $RUN --n-unlabelled 25 50 100 --seeds 0 1 2"
+if [ "${JUDGES_ONLY:-0}" != 1 ]; then
+# ---- 1. retrieval grid, 20 shards over the free GPUs -----------------------------------------
 F=$(free_gpus); [ -n "$F" ] || { echo "FAILED: no free GPU" >> $S; exit 1; }
 IFS=, read -ra GPUS <<< "$F"
 echo "grid on GPUs $F ($(date +%H:%M))" >> $S
@@ -32,21 +36,22 @@ echo "grid finished $(date +%H:%M): $n/70 configs, $fails shard(s) failed" >> $S
 .venv/bin/retrievalops summarize $CFG --run-name $RUN > $D/logs/summarize.log 2>&1
 
 # ---- 2. no-judge analysis (oracle, label curves, consensus) at two budgets -------------------
-COMMON="$CFG --run-name $RUN --n-unlabelled 25 50 100 --seeds 0 1 2"
 for b in 4000 2000; do
   .venv/bin/python scripts/proxy_study.py $COMMON --budget $b > $D/logs/analysis_${b}c.log 2>&1 \
     || { echo "FAILED analysis ${b}c" >> $S; exit 1; }
 done
 echo "oracle + consensus done ($(date +%H:%M))" >> $S
+fi
 
 # ---- 3. judges, one at a time, each data-parallel over the GPUs free at that moment ----------
 judge() {  # tag model_dir served_name port mem
   local tag=$1 dir=$2 name=$3 port=$4 mem=$5 g n up=0
+  local ses=judge-${tag//./-}  # tmux does not allow '.' in session names
   g=$(free_gpus); [ -n "$g" ] || { echo "FAILED $tag: no free GPU" >> $S; return 1; }
   n=$(echo "$g" | tr ',' '\n' | wc -l)
-  tmux new-session -d -s judge-$tag "bash scripts/serve_judge.sh $dir $name $g $port $mem --data-parallel-size $n --max-num-seqs 64 --limit-mm-per-prompt '{\"image\":0,\"video\":0}' 2>&1 | tee /scratch/$USER/retrievalops-serve/logs/judge-$tag.log"
+  tmux new-session -d -s $ses "bash scripts/serve_judge.sh $dir $name $g $port $mem --data-parallel-size $n --max-num-seqs 64 --limit-mm-per-prompt '{\"image\":0,\"video\":0}' 2>&1 | tee /scratch/$USER/retrievalops-serve/logs/judge-$tag.log"
   for _ in $(seq 120); do curl -s 127.0.0.1:$port/v1/models >/dev/null && { up=1; break; }
-    tmux has-session -t judge-$tag 2>/dev/null || break; sleep 10; done
+    tmux has-session -t $ses 2>/dev/null || break; sleep 10; done
   if [ $up = 1 ]; then
     echo "$tag judging on GPUs $g ($(date +%H:%M))" >> $S
     .venv/bin/python scripts/proxy_study.py $COMMON --budget 4000 --judge-model $name --judge-prompt v1g \
@@ -55,7 +60,7 @@ judge() {  # tag model_dir served_name port mem
   else
     echo "FAILED to start $tag server - see /scratch/$USER/retrievalops-serve/logs/judge-$tag.log" >> $S
   fi
-  tmux kill-session -t judge-$tag 2>/dev/null; sleep 20
+  tmux kill-session -t $ses 2>/dev/null; sleep 20
 }
 judge qwen2.5-3b /scratch/$USER/Qwen2.5-3B-Instruct Qwen/Qwen2.5-3B-Instruct 8010 0.25
 judge qwen3.5-27b /scratch/$USER/Qwen3.5-27B Qwen/Qwen3.5-27B 8011 0.5
